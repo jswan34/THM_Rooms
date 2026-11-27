@@ -1,4 +1,5 @@
-# Projects & Labs
+## Labs and other rooms completed on TryHackMe.com
 
+Not every room completed, but ones that I wanted to showcase because they were a great learning experience or just plain fun.
 
-This is a sampling of some of the labs and projects I've been working on as part of my transition into cybersecurity.
+PDF versions uploaded via Jotbird for easier reading and with linked images.
