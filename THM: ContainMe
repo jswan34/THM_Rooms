@@ -1,0 +1,40 @@
+# TryHackMe Room - ContainMe
+
+> Hack into me and look for the hidden flag. Look beyond the horizon.
+
+### Another CTF hidden below the surface level scans.
+
+### Tools Used: Nmap, Gobuster, Netcat, PHP Reverse Shells, MySQL and putting users in tiny little boxes. So. many. boxes.
+
+As I would normally do when apporaching a new CTF, it's best to get a lay of the land and our target machine. Nmap to scan the site along with a *curl* check to see if there's a website for the IP. No website besides the default Ubuntu landing pages, but we do have a few ports open: 22 ssh, 80 http, 2222, 8022 another ssh login. I'll do a quick gobuster check to see if there's any hidden pages not listed. And sure enough, we've got a few we don't have proper authorization for, but a couple we can check in the forms of /index and /info.
+
+When I pull up the website/index.php we find the list of other directories listed - and a clue of:
+>where is the path ?
+
+So naturally we follow that path down. By changing the final query string, I can find the full directory showing root access. And digging a bit deeper, we find the first non-root user, mike.
+
+
+Now time to find our way in. Looking at PHP vulnerabilities, proc_open looked like it was going to be the easiest way to reverse shell into the system without a way to upload to the server. Using the proc_open found on [Jord4n.pro's Site](https://hacking-notes.jord4n.pro/cheat-sheets/shells-post-exploitation/reverse-shells), I was able to configure the address to fit our room and payload.
+
+
+And a quick check to make sure we're logged in, here we go. Navigate to mike's folders and see what he's hiding. Sadly, it's not much - just a binary header. Instead, I can search for other programs that might grant me higher user privileges aka SUID via:
+
+>find / -user root -perm /4000 2>/dev/null
+
+
+Sure enough, we find another file that stands out in zh_TW/crypt. Trying to get it to run turned into a pain, but was finally able to crack it with the combination of the username and proper syntax, which gave me root access. Success! Or so I thought. Turns out the root access didn't have anything tied to it - meaning we were in a separate container... hence the name of the room. Time to break out of our box. Running an ip check confirmed there was another ip assigned to our system, and all I had to do was find a way to connect to it instead of our current container.
+
+
+*Sure enough, as things always seem to go my connection was lost - and I had to redo all the progress, including granting myself root access within the container again.* Now using the ip addresses we found above, we can deduce that we are on the  5: ethernet if6 wifi - and our break out container is likely the other ethernet if8; however it's hidden behind a subnet mask with the /24. So we need to do a scan of all possible IPs within the subnet, accomplished with this script:
+
+> for i in $(seq 1 254); do
+> 
+> ping -c1 -W1 172.16.20.$i 2>/dev/null | grep "64 bytes" && echo "172.16.20.$i UP"
+>
+> done
+
+And sure enough, we can find 172.16.20.6 as our probable host. Now to ssh in via mike's credentials. Once we're in, a netstat scan tells us what ports are open on this IP. 3306 is a MySQL database, so that's likely got something worth looking into.
+
+And sure enough, inside the SQL database we found a set of users with account logins and passwords. What every hacker wants to see; using that info, I can change my privileges over to root, search through his files and find the zip folder simply called "mike". Unzipping it gives us the flag!
+
+All in all, a difficult room with a lot of hoops to jump through, but once I was able to establish that we were inside a container, the pieces fell into place.
